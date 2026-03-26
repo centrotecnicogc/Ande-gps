@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPS OTM</title>
+    <script>
+        // Fórmula matemática para convertir UTM Zona 21 Sur a WGS84
+        function utmToLatLon(x, y) {
+            var a = 6378137;
+            var f = 1 / 298.257223563;
+            var b = a * (1 - f);
+            var e = Math.sqrt(1 - (b/a)*(b/a));
+            var e0 = e/Math.sqrt(1 - e*e);
+            
+            var falseEasting = 500000;
+            var falseNorthing = 10000000; // Hemisferio Sur
+            var zone = 21; // Zona UTM principal de Paraguay
+            var centralMeridian = (zone * 6 - 183);
+
+            var y_eq = y - falseNorthing;
+            var M = y_eq / 0.9996;
+            var mu = M / (a * (1 - Math.pow(e, 2)/4 - 3*Math.pow(e, 4)/64 - 5*Math.pow(e, 6)/256));
+
+            var e1 = (1 - Math.sqrt(1 - e*e)) / (1 + Math.sqrt(1 - e*e));
+            var J1 = 3*e1/2 - 27*Math.pow(e1, 3)/32;
+            var J2 = 21*Math.pow(e1, 2)/16 - 55*Math.pow(e1, 4)/32;
+            var J3 = 151*Math.pow(e1, 3)/96;
+            var J4 = 1097*Math.pow(e1, 4)/512;
+
+            var fp = mu + J1*Math.sin(2*mu) + J2*Math.sin(4*mu) + J3*Math.sin(6*mu) + J4*Math.sin(8*mu);
+
+            var C1 = Math.pow(e0 * Math.cos(fp), 2);
+            var T1 = Math.pow(Math.tan(fp), 2);
+            var R1 = a * (1 - e*e) / Math.pow(1 - Math.pow(e * Math.sin(fp), 2), 1.5);
+            var N1 = a / Math.sqrt(1 - Math.pow(e * Math.sin(fp), 2));
+            var D = (x - falseEasting) / (N1 * 0.9996);
+
+            var lat = fp - (N1 * Math.tan(fp) / R1) * (Math.pow(D, 2)/2 - (5 + 3*T1 + 10*C1 - 4*C1*C1 - 9*Math.pow(e0, 2))*Math.pow(D, 4)/24 + (61 + 90*T1 + 298*C1 + 45*T1*T1 - 252*Math.pow(e0, 2) - 3*C1*C1)*Math.pow(D, 6)/720);
+            lat = lat * 180 / Math.PI;
+
+            var lon = (D - (1 + 2*T1 + C1)*Math.pow(D, 3)/6 + (5 - 2*C1 + 28*T1 - 3*C1*C1 + 8*Math.pow(e0, 2) + 24*T1*T1)*Math.pow(D, 5)/120) / Math.cos(fp);
+            lon = centralMeridian + (lon * 180 / Math.PI);
+
+            return {lat: lat, lon: lon};
+        }
+
+        window.onload = function() {
+            var params = new URLSearchParams(window.location.search);
+            var x = parseFloat(params.get('x'));
+            var y = parseFloat(params.get('y'));
+
+            if(x && y) {
+                var coords = utmToLatLon(x, y);
+                // Lanza Google Maps con Lat y Lon
+                window.location.href = "google.navigation:q=" + coords.lat + "," + coords.lon;
+            } else {
+                document.body.innerHTML = "<h3>Error: Faltan coordenadas.</h3>";
+            }
+        };
+    </script>
+    <style>
+        body { font-family: sans-serif; text-align: center; margin-top: 40vh; background-color: #f0f0f0; }
+        .loader { border: 4px solid #d3d3d3; border-top: 4px solid #4CAF50; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; margin: 0 auto 20px auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+    <div class="loader"></div>
+    <h2>Traduciendo coordenadas de ANDE...</h2>
+</body>
+</html>
